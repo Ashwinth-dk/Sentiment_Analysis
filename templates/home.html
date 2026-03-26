@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Review Analyzer</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: #f5f7fb;
+}
+
+/* Header */
+.header {
+    background: #ffffff;
+    padding: 20px 40px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    font-size: 22px;
+    font-weight: bold;
+    color: #333;
+}
+
+/* Layout */
+.container {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 50px;
+    padding: 20px;
+}
+
+/* Cards */
+.card {
+    width: 400px;
+    background: #ffffff;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+/* Titles */
+h2 {
+    margin-bottom: 10px;
+    color: #333;
+}
+
+/* Textarea */
+textarea {
+    width: 100%;
+    height: 130px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+    margin-top: 10px;
+    resize: none;
+}
+
+textarea:focus {
+    border-color: #4e73df;
+    outline: none;
+}
+
+/* Button */
+.btn {
+    margin-top: 15px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: #4e73df;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.btn:hover {
+    background: #2e59d9;
+}
+
+/* Result Box */
+.result-box {
+    margin-top: 20px;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.stats-container .full-width {
+    width: calc(100% - 20px);
+    margin-bottom: 20px;
+}
+
+.charts-container {
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.charts-container .card {
+    width: calc(50% - 20px);
+}
+
+@media (max-width: 960px) {
+    .container, .charts-container { flex-direction: column; align-items: center; }
+    .card, .charts-container .card { width: 100%; }
+}
+
+/* Positive */
+.positive {
+    background: #e6f9f0;
+    color: #0f9d58;
+}
+
+/* Negative */
+.negative {
+    background: #fdecea;
+    color: #d93025;
+}
+
+/* Emoji animation */
+.emoji {
+    font-size: 40px;
+    animation: bounce 1s infinite alternate;
+}
+
+@keyframes bounce {
+    from { transform: translateY(0px); }
+    to { transform: translateY(-10px); }
+}
+
+/* Default */
+.default {
+    background: #f1f3f6;
+    color: #777;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    🛍️ Product Review Sentiment Analyzer
+</div>
+
+<div class="container">
+
+    <!-- LEFT CARD -->
+    <div class="card">
+        <h2>Write a Review</h2>
+
+        <form action="/prediction" method="post">
+            <textarea name="review" placeholder="Enter product review...">{{ review }}</textarea>
+            <button class="btn">Analyze Sentiment</button>
+        </form>
+    </div>
+
+    <!-- RIGHT CARD -->
+    <div class="card">
+        <h2>Result</h2>
+
+        {% if prediction_text %}
+            
+            {% if prediction_text == "positive" %}
+                <div class="result-box positive">
+                    <div class="emoji">😊</div>
+                    <h3>Positive Review</h3>
+                </div>
+
+            {% elif prediction_text == "negative" %}
+                <div class="result-box negative">
+                    <div class="emoji">😡</div>
+                    <h3>Negative Review</h3>
+                </div>
+
+            {% else %}
+                <div class="result-box default">
+                    {{ prediction_text }}
+                </div>
+            {% endif %}
+
+        {% else %}
+            <div class="result-box default">
+                No prediction yet
+            </div>
+        {% endif %}
+
+        {% if error_text %}
+            <div class="result-box default" style="margin-top: 15px; background: #fff4e5; color: #b35f00; border: 1px solid #ffcc80;">
+                <strong>Error:</strong> {{ error_text }}
+            </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<div class="container stats-container">
+    <div class="card full-width">
+        <h2>Live Model Dashboard</h2>
+        <p><strong>Model:</strong> {{ model_name or 'Unknown' }}</p>
+        <p><strong>Total predictions:</strong> {{ total_predictions | default(0) }}</p>
+        <p><strong>Average confidence:</strong> {{ average_confidence | default(0) }}%</p>
+        <p><strong>Last prediction confidence:</strong> {{ last_confidence | default(0) }}%</p>
+    </div>
+</div>
+
+<div class="container charts-container">
+    <div class="card">
+        <h2>Sentiment Distribution</h2>
+        <canvas id="sentimentDistChart" width="300" height="300"></canvas>
+    </div>
+    <div class="card">
+        <h2>Confidence Trend</h2>
+        <canvas id="confidenceChart" width="300" height="300"></canvas>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const sentimentCounts = {
+        positive: {{ positive_count | default(0) }},
+        negative: {{ negative_count | default(0) }},
+        neutral: {{ neutral_count | default(0) }}
+    };
+
+    const sentimentCtx = document.getElementById('sentimentDistChart').getContext('2d');
+    new Chart(sentimentCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Positive', 'Negative', 'Neutral'],
+            datasets: [{
+                data: [sentimentCounts.positive, sentimentCounts.negative, sentimentCounts.neutral],
+                backgroundColor: ['#0f9d58', '#d93025', '#777'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+
+    const confidenceChartCtx = document.getElementById('confidenceChart').getContext('2d');
+    new Chart(confidenceChartCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Last confidence', 'Average confidence'],
+            datasets: [{
+                label: '% Confidence',
+                data: [{{ last_confidence | default(0) }}, {{ average_confidence | default(0) }}],
+                backgroundColor: ['#4e73df', '#5a9bd5']
+            }]
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
